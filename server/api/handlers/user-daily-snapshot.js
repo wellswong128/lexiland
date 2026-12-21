@@ -6,6 +6,24 @@ import {
   sendJson,
 } from "../_user-groups.js";
 
+function normalizeSnapshotTimezone(value) {
+  const timezone = String(value || "").trim();
+  if (!timezone) {
+    return "";
+  }
+
+  try {
+    Intl.DateTimeFormat(undefined, { timeZone: timezone });
+    return timezone;
+  } catch {
+    return "";
+  }
+}
+
+function normalizeSnapshotLocale(value) {
+  return String(value || "").trim();
+}
+
 function clampCount(value, fallback = 0) {
   const parsed = Number.parseInt(String(value ?? ""), 10);
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
@@ -25,6 +43,38 @@ function normalizeTaskLabels(value) {
     .map((entry) => String(entry || "").trim())
     .filter(Boolean)
     .slice(0, 10);
+}
+
+export function buildReminderSettingsPatchFromSnapshot(body) {
+  const patch = {};
+  const timezone = normalizeSnapshotTimezone(body.timezone);
+  const locale = normalizeSnapshotLocale(body.locale);
+
+  if (timezone) {
+    patch.timezone = timezone;
+  }
+  if (locale) {
+    patch.locale = locale;
+  }
+
+  return patch;
+}
+
+export async function syncReminderSettingsFromSnapshot(rlsClient, userId, body) {
+  const patch = buildReminderSettingsPatchFromSnapshot(body);
+
+  if (Object.keys(patch).length === 0) {
+    return;
+  }
+
+  const { error } = await rlsClient
+    .from("user_reminder_settings")
+    .update(patch)
+    .eq("user_id", userId);
+
+  if (error) {
+    throw new Error(error.message || "Failed to update reminder timezone.");
+  }
 }
 
 export default async function userDailySnapshot(request, response) {
@@ -74,6 +124,8 @@ export default async function userDailySnapshot(request, response) {
   };
 
   try {
+    await syncReminderSettingsFromSnapshot(rlsClient, auth.user.id, body);
+
     const { data, error } = await rlsClient
       .from("user_daily_snapshots")
       .upsert(snapshot, { onConflict: "user_id,date_key" })
