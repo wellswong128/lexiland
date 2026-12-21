@@ -1,19 +1,22 @@
 import { getDailyMissionSummary } from "../rewards/rewardsEngine.js";
 import { loadRewardState } from "../rewards/rewardsStore.js";
-import { getDailyTasks, getLocalDateKey, getLearningSnapshot } from "../../lib/learningActivity.js";
+import { getLearningSnapshot } from "../../lib/learningActivity.js";
+import { detectReminderTimezone, getDateKeyForTimezone } from "./reminderDate.js";
 
-export function buildReminderSnapshot(words, locale = "zh-HK") {
+export function buildReminderSnapshot(words, locale = "zh-HK", options = {}) {
   const learningSnapshot = getLearningSnapshot(words);
   const rewardState = loadRewardState();
   const missionSummary = getDailyMissionSummary(rewardState);
   const missions = rewardState.dailyState?.missions ?? [];
+  const timezone = options.timezone || detectReminderTimezone();
+  const now = options.now || new Date();
   const pendingTaskLabels = learningSnapshot.dailyTasks.tasks
     .filter((task) => !task.done)
     .map((task) => task.id);
 
   return {
-    dateKey: getLocalDateKey(),
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Hong_Kong",
+    dateKey: getDateKeyForTimezone(timezone, now),
+    timezone,
     locale,
     streak: learningSnapshot.streak,
     hasCompletedLearningToday: missionSummary.streakSafeToday,
