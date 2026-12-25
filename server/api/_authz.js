@@ -142,7 +142,7 @@ export async function requireAiApiAccess(request) {
 
   const token = readBearerToken(request);
   if (!token) {
-    return { source: "guest", role: "guest", user: null };
+    throw new ApiAuthError(401, "Unauthorized. Please sign in to use AI features.");
   }
 
   const auth = await readAuthenticatedUser(request);
